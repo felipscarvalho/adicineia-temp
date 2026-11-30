@@ -8,6 +8,11 @@ describe('carregarConfiguracao', () => {
     expect(configuracao.bcryptCusto).toBe(12);
     expect(configuracao.porta).toBe(3000);
     expect(configuracao.corsOrigem).toEqual(['http://localhost:5173']);
+    expect(configuracao.proxySaltosConfiaveis).toBe(0);
+    expect(configuracao.loginMaxFalhasConta).toBe(5);
+    expect(configuracao.loginMaxFalhasIp).toBe(20);
+    expect(configuracao.loginJanelaMinutos).toBe(15);
+    expect(configuracao.loginBloqueioMinutos).toBe(15);
   });
 
   it('exige DATABASE_URL', () => {

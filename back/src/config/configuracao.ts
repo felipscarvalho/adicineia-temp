@@ -11,6 +11,13 @@ export interface Configuracao {
   bcryptCusto: number;
   simulacaoLimiteMs: number;
   simulacaoPoolTamanho: number;
+  /** Proxies reversos confiáveis à frente da API (ex.: 1 com o nginx de deploy/), para obter o IP real. */
+  proxySaltosConfiaveis: number;
+  /** Limitação de tentativas de autenticação (P3, L06/BK09). */
+  loginMaxFalhasConta: number;
+  loginMaxFalhasIp: number;
+  loginJanelaMinutos: number;
+  loginBloqueioMinutos: number;
 }
 
 export const CONFIGURACAO = Symbol('CONFIGURACAO');
@@ -43,5 +50,10 @@ export function carregarConfiguracao(env: NodeJS.ProcessEnv = process.env): Conf
     bcryptCusto: inteiro(env.BCRYPT_CUSTO, 12, 'BCRYPT_CUSTO', 4),
     simulacaoLimiteMs: inteiro(env.SIMULACAO_LIMITE_MS, 60_000, 'SIMULACAO_LIMITE_MS'),
     simulacaoPoolTamanho: inteiro(env.SIMULACAO_POOL_TAMANHO, 2, 'SIMULACAO_POOL_TAMANHO'),
+    proxySaltosConfiaveis: inteiro(env.PROXY_SALTOS_CONFIAVEIS, 0, 'PROXY_SALTOS_CONFIAVEIS', 0),
+    loginMaxFalhasConta: inteiro(env.LOGIN_MAX_FALHAS_CONTA, 5, 'LOGIN_MAX_FALHAS_CONTA'),
+    loginMaxFalhasIp: inteiro(env.LOGIN_MAX_FALHAS_IP, 20, 'LOGIN_MAX_FALHAS_IP'),
+    loginJanelaMinutos: inteiro(env.LOGIN_JANELA_MINUTOS, 15, 'LOGIN_JANELA_MINUTOS'),
+    loginBloqueioMinutos: inteiro(env.LOGIN_BLOQUEIO_MINUTOS, 15, 'LOGIN_BLOQUEIO_MINUTOS'),
   };
 }

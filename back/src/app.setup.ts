@@ -11,6 +11,8 @@ import { Configuracao } from './config/configuracao';
 export function configurarAplicacao(app: INestApplication, configuracao: Configuracao): void {
   const express = app as NestExpressApplication;
   express.disable('x-powered-by');
+  // Com proxy reverso (nginx), o IP real vem de X-Forwarded-For; sem proxy, a conexão direta.
+  express.set('trust proxy', configuracao.proxySaltosConfiaveis);
   app.setGlobalPrefix('api');
   app.use(cookieParser());
   app.useGlobalPipes(

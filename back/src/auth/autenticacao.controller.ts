@@ -1,9 +1,20 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Res } from '@nestjs/common';
-import { Response } from 'express';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Request, Response } from 'express';
 import { AutenticacaoService } from './autenticacao.service';
 import { NOME_COOKIE_SESSAO, opcoesCookieSessao } from './cookie-sessao';
 import { ExigeOperacao, Publica, UsuarioAtual } from './decoradores';
 import { EntrarDto } from './dto/entrar.dto';
+import { LimitadorTentativas, MuitasTentativasException } from './limitador-tentativas';
 import { Operacao, operacoesDoPapel } from './matriz-permissoes';
 import { UsuarioAutenticado } from './papel-usuario';
 
@@ -25,15 +36,40 @@ function paraSessaoDto(usuario: UsuarioAutenticado): SessaoDto {
 /** UC-08 — Autenticar e encerrar sessão (tela T00). */
 @Controller('auth')
 export class AutenticacaoController {
-  constructor(private readonly autenticacao: AutenticacaoService) {}
+  constructor(
+    private readonly autenticacao: AutenticacaoService,
+    private readonly limitador: LimitadorTentativas,
+  ) {}
 
+  /** Entrada com limitação de tentativas por conta e por IP (P3, L06): excesso recebe HTTP 429. */
   @Publica()
   @Post('entrar')
   @HttpCode(HttpStatus.OK)
-  async entrar(@Body() dto: EntrarDto, @Res({ passthrough: true }) resposta: Response): Promise<SessaoDto> {
-    const resultado = await this.autenticacao.entrar(dto.email, dto.senha);
-    resposta.cookie(NOME_COOKIE_SESSAO, resultado.token, opcoesCookieSessao(resultado.expiraEm));
-    return paraSessaoDto(resultado.usuario);
+  async entrar(
+    @Body() dto: EntrarDto,
+    @Req() requisicao: Request,
+    @Res({ passthrough: true }) resposta: Response,
+  ): Promise<SessaoDto> {
+    const ip = requisicao.ip ?? 'desconhecido';
+    try {
+      this.limitador.verificar(dto.email, ip);
+    } catch (erro) {
+      if (erro instanceof MuitasTentativasException) {
+        resposta.setHeader('Retry-After', String(erro.segundosRestantes));
+      }
+      throw erro;
+    }
+    try {
+      const resultado = await this.autenticacao.entrar(dto.email, dto.senha);
+      this.limitador.registrarSucesso(dto.email, ip);
+      resposta.cookie(NOME_COOKIE_SESSAO, resultado.token, opcoesCookieSessao(resultado.expiraEm));
+      return paraSessaoDto(resultado.usuario);
+    } catch (erro) {
+      if (erro instanceof UnauthorizedException) {
+        this.limitador.registrarFalha(dto.email, ip);
+      }
+      throw erro;
+    }
   }
 
   @ExigeOperacao(Operacao.SESSAO_PROPRIA)

@@ -56,6 +56,11 @@ services:
     environment:
       DATABASE_URL: postgres://dataqualisus_app:${SENHA_BANCO_APP:?defina SENHA_BANCO_APP}@db:5432/${POSTGRES_DB:-dataqualisus}
       CORS_ORIGEM: https://${DOMINIO:-es.felipscarvalho.com.br}
+      # O nginx é o único proxy à frente da API: o IP real (limite de tentativas) vem dele.
+      PROXY_SALTOS_CONFIAVEIS: "1"
+      LOGIN_MAX_FALHAS_CONTA: ${LOGIN_MAX_FALHAS_CONTA:-5}
+      LOGIN_MAX_FALHAS_IP: ${LOGIN_MAX_FALHAS_IP:-20}
+      LOGIN_BLOQUEIO_MINUTOS: ${LOGIN_BLOQUEIO_MINUTOS:-15}
       BCRYPT_CUSTO: ${BCRYPT_CUSTO:-12}
       SESSAO_DURACAO_MINUTOS: ${SESSAO_DURACAO_MINUTOS:-480}
       SIMULACAO_LIMITE_MS: ${SIMULACAO_LIMITE_MS:-60000}

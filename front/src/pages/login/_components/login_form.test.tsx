@@ -42,4 +42,15 @@ describe("LoginForm (T00, CT007)", () => {
         expect(screen.getByLabelText(/Senha/)).toHaveValue("");
         expect(navegar).not.toHaveBeenCalled();
     });
+
+    it("mostra o aviso de bloqueio temporário quando o servidor limita as tentativas (HTTP 429)", async () => {
+        const mensagem = "Muitas tentativas de entrada. Tente novamente em 15 minutos.";
+        servidor.use(http.post(`${API}/auth/entrar`, () => erroApi(429, "MUITAS_TENTATIVAS", mensagem)));
+        const { usuario } = renderizar(<LoginForm />, { sessao: null });
+        await usuario.type(screen.getByLabelText(/E-mail/), "ana@teste.local");
+        await usuario.type(screen.getByLabelText(/Senha/), "qualquer");
+        await usuario.click(screen.getByRole("button", { name: "Entrar" }));
+        expect(await screen.findByRole("alert")).toHaveTextContent(mensagem);
+        expect(navegar).not.toHaveBeenCalled();
+    });
 });
