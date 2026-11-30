@@ -25,7 +25,8 @@
     "test:integracao": "jest --config jest-integracao.config.js --runInBand",
     "test:todos": "npm run test && npm run test:integracao",
     "db:papeis": "ts-node --transpile-only src/cli/aplicar-papeis.ts",
-    "sessoes:limpar": "ts-node --transpile-only src/cli/limpar-sessoes.ts"
+    "sessoes:limpar": "ts-node --transpile-only src/cli/limpar-sessoes.ts",
+    "qualidade": "node scripts/medir-qualidade.mjs"
   },
   "dependencies": {
     "@nestjs/common": "11.2.12",
@@ -62,6 +63,7 @@
     "eslint-config-prettier": "10.1.8",
     "globals": "16.4.0",
     "jest": "29.7.0",
+    "jscpd": "5.4.2",
     "prettier": "3.6.2",
     "supertest": "7.1.4",
     "ts-jest": "29.4.1",

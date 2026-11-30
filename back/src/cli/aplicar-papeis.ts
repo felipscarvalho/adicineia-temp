@@ -6,7 +6,7 @@
 import 'dotenv/config';
 import { readFile } from 'fs/promises';
 import * as path from 'path';
-import { Client } from 'pg';
+import { comCliente, executarComoPrincipal } from './execucao';
 
 export const ARQUIVO_PAPEIS = path.resolve(__dirname, '..', '..', '..', 'database', 'papeis.sql');
 
@@ -24,19 +24,9 @@ async function principal(): Promise<void> {
   if (!senha || senha.length < 12) {
     throw new Error('Defina SENHA_BANCO_APP com pelo menos 12 caracteres.');
   }
-  const cliente = new Client({ connectionString: url });
-  await cliente.connect();
-  try {
-    await cliente.query(montarSqlPapeis(await readFile(ARQUIVO_PAPEIS, 'utf8'), senha));
-    console.log('Papel dataqualisus_app configurado com privilégios mínimos.');
-  } finally {
-    await cliente.end();
-  }
+  const sql = montarSqlPapeis(await readFile(ARQUIVO_PAPEIS, 'utf8'), senha);
+  await comCliente(url, (cliente) => cliente.query(sql));
+  console.log('Papel dataqualisus_app configurado com privilégios mínimos.');
 }
 
-if (require.main === module) {
-  principal().catch((erro: Error) => {
-    console.error(erro.message);
-    process.exit(1);
-  });
-}
+executarComoPrincipal(module, principal);

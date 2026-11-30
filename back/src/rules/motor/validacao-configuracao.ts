@@ -92,6 +92,125 @@ function validarColunas(coletor: Coletor, colunas: unknown, minimo: number, maxi
   });
 }
 
+type Operador = NonNullable<ReturnType<typeof obterOperador>>;
+
+/** Valida o parâmetro da condição conforme o que o operador espera (nenhum, constante, lista ou vocabulário). */
+function validarParametroCondicao(
+  coletor: Coletor,
+  campo: string,
+  condicao: Objeto,
+  operador: Operador,
+  contexto: ContextoValidacao,
+): void {
+  const valor = comoTexto(condicao.valor);
+  const temValor = valor !== undefined;
+  const temValores = condicao.valores !== undefined;
+  const temVocabulario = condicao.vocabularioId !== undefined;
+  switch (operador.parametro) {
+    case 'NENHUM':
+      if (temValor || temValores || temVocabulario) {
+        coletor.add(campo, `O operador "${operador.rotulo}" não recebe valor.`);
+      }
+      break;
+    case 'CONSTANTE':
+      validarConstante(coletor, campo, valor, condicao.tipo as TipoColuna);
+      if (temValores || temVocabulario) {
+        coletor.add(campo, 'A condição admite somente um valor constante.');
+      }
+      break;
+    case 'LISTA':
+      validarLista(coletor, campo, condicao.valores);
+      if (temValor || temVocabulario) {
+        coletor.add(campo, 'A condição admite somente a lista literal.');
+      }
+      break;
+    case 'VOCABULARIO':
+      validarVocabulario(coletor, campo, condicao.vocabularioId, contexto);
+      if (temValor || temValores) {
+        coletor.add(campo, 'A condição de vocabulário não recebe valores literais.');
+      }
+      break;
+  }
+}
+
+function validarConstante(coletor: Coletor, campo: string, valor: unknown, tipo: TipoColuna): void {
+  if (typeof valor !== 'string' || estaVazio(valor) || valor.length > LIMITE_TEXTO) {
+    coletor.add(`${campo}.valor`, 'Informe o valor de comparação.');
+  } else if (!compativelComTipo(valor, tipo)) {
+    coletor.add(`${campo}.valor`, `Valor incompatível com o tipo ${tipo}.`);
+  }
+}
+
+function validarLista(coletor: Coletor, campo: string, lista: unknown): void {
+  if (!Array.isArray(lista) || lista.length === 0) {
+    coletor.add(`${campo}.valores`, 'Informe ao menos um valor da lista.');
+  } else if (lista.length > LIMITE_ITENS_LISTA) {
+    coletor.add(`${campo}.valores`, `A lista admite no máximo ${LIMITE_ITENS_LISTA} valores.`);
+  } else if (
+    lista.some((item) => typeof item !== 'string' || estaVazio(item) || item.length > LIMITE_TEXTO)
+  ) {
+    coletor.add(`${campo}.valores`, 'A lista contém valores vazios ou inválidos.');
+  }
+}
+
+function validarVocabulario(
+  coletor: Coletor,
+  campo: string,
+  vocabularioId: unknown,
+  contexto: ContextoValidacao,
+): void {
+  if (typeof vocabularioId !== 'string' || !vocabularioId) {
+    coletor.add(`${campo}.vocabularioId`, 'Selecione o vocabulário oficial e a versão.');
+  } else if (!contexto.vocabulariosDisponiveis.has(vocabularioId)) {
+    coletor.add(
+      `${campo}.vocabularioId`,
+      'Vocabulário indisponível ou sem origem, versão e licença registradas: a regra fica bloqueada.',
+    );
+  }
+}
+
+/** Valida uma condição: coluna, tipo coerente com as demais condições, operador e parâmetro. */
+function validarCondicao(
+  coletor: Coletor,
+  condicao: unknown,
+  campo: string,
+  tiposPorColuna: Map<string, unknown>,
+  contexto: ContextoValidacao,
+): void {
+  if (!ehObjeto(condicao)) {
+    coletor.add(campo, 'Condição inválida.');
+    return;
+  }
+  coletor.chaves(condicao, ['coluna', 'tipo', 'operador', 'valor', 'valores', 'vocabularioId'], campo);
+  if (!textoValido(condicao.coluna)) {
+    coletor.add(`${campo}.coluna`, 'Selecione a coluna da condição.');
+  }
+  if (!ehEnum(TipoColuna, condicao.tipo)) {
+    coletor.add(`${campo}.tipo`, 'Tipo deve ser TEXTO, DECIMAL ou DATA.');
+    return;
+  }
+  if (typeof condicao.coluna === 'string') {
+    const anterior = tiposPorColuna.get(condicao.coluna);
+    if (anterior !== undefined && anterior !== condicao.tipo) {
+      coletor.add(`${campo}.tipo`, 'A mesma coluna foi declarada com tipos diferentes.');
+    }
+    tiposPorColuna.set(condicao.coluna, condicao.tipo);
+  }
+  const operador = typeof condicao.operador === 'string' ? obterOperador(condicao.operador) : undefined;
+  if (!operador) {
+    coletor.add(`${campo}.operador`, 'Operador fora do catálogo.');
+    return;
+  }
+  if (!operador.tipos.includes(condicao.tipo)) {
+    coletor.add(
+      `${campo}.operador`,
+      `O operador "${operador.rotulo}" não se aplica ao tipo ${condicao.tipo}.`,
+    );
+    return;
+  }
+  validarParametroCondicao(coletor, campo, condicao, operador, contexto);
+}
+
 function validarCondicoes(coletor: Coletor, configuracao: Objeto, contexto: ContextoValidacao): void {
   const { condicoes } = configuracao;
   if (!Array.isArray(condicoes) || condicoes.length === 0) {
@@ -105,90 +224,46 @@ function validarCondicoes(coletor: Coletor, configuracao: Objeto, contexto: Cont
     coletor.add('combinador', 'Combine as condições exclusivamente por E ou exclusivamente por OU.');
   }
   const tiposPorColuna = new Map<string, unknown>();
-  condicoes.forEach((condicao, i) => {
-    const campo = `condicoes[${i}]`;
-    if (!ehObjeto(condicao)) {
-      coletor.add(campo, 'Condição inválida.');
-      return;
+  condicoes.forEach((condicao, i) =>
+    validarCondicao(coletor, condicao, `condicoes[${i}]`, tiposPorColuna, contexto),
+  );
+}
+
+/** Parâmetro caixa: obrigatório na conversão de caixa e proibido nas demais ações. */
+function validarCaixa(coletor: Coletor, acao: Objeto): void {
+  if (acao.tipo === TipoAcao.CONVERTER_CAIXA) {
+    if (!ehEnum(Caixa, acao.caixa)) {
+      coletor.add('acao.caixa', 'Informe MAIUSCULAS ou MINUSCULAS.');
     }
-    coletor.chaves(condicao, ['coluna', 'tipo', 'operador', 'valor', 'valores', 'vocabularioId'], campo);
-    if (!textoValido(condicao.coluna)) {
-      coletor.add(`${campo}.coluna`, 'Selecione a coluna da condição.');
+  } else if (acao.caixa !== undefined) {
+    coletor.add('acao.caixa', 'Parâmetro não previsto para esta ação.');
+  }
+}
+
+/** Literal de preenchimento: compatível com o tipo e diferente dos marcadores de ausência da regra. */
+function validarValorPreenchimento(
+  coletor: Coletor,
+  acao: Objeto,
+  tipo: TipoColuna,
+  configuracao: Objeto,
+): void {
+  if (acao.tipo !== TipoAcao.PREENCHER_VAZIO) {
+    if (acao.valor !== undefined) {
+      coletor.add('acao.valor', 'Parâmetro não previsto para esta ação.');
     }
-    if (!ehEnum(TipoColuna, condicao.tipo)) {
-      coletor.add(`${campo}.tipo`, 'Tipo deve ser TEXTO, DECIMAL ou DATA.');
-      return;
-    }
-    if (typeof condicao.coluna === 'string') {
-      const anterior = tiposPorColuna.get(condicao.coluna);
-      if (anterior !== undefined && anterior !== condicao.tipo) {
-        coletor.add(`${campo}.tipo`, 'A mesma coluna foi declarada com tipos diferentes.');
-      }
-      tiposPorColuna.set(condicao.coluna, condicao.tipo);
-    }
-    const operador = typeof condicao.operador === 'string' ? obterOperador(condicao.operador) : undefined;
-    if (!operador) {
-      coletor.add(`${campo}.operador`, 'Operador fora do catálogo.');
-      return;
-    }
-    if (!operador.tipos.includes(condicao.tipo)) {
-      coletor.add(
-        `${campo}.operador`,
-        `O operador "${operador.rotulo}" não se aplica ao tipo ${condicao.tipo}.`,
-      );
-      return;
-    }
-    const valor = comoTexto(condicao.valor);
-    const temValor = valor !== undefined;
-    const temValores = condicao.valores !== undefined;
-    const temVocabulario = condicao.vocabularioId !== undefined;
-    switch (operador.parametro) {
-      case 'NENHUM':
-        if (temValor || temValores || temVocabulario) {
-          coletor.add(campo, `O operador "${operador.rotulo}" não recebe valor.`);
-        }
-        break;
-      case 'CONSTANTE':
-        if (typeof valor !== 'string' || estaVazio(valor) || valor.length > LIMITE_TEXTO) {
-          coletor.add(`${campo}.valor`, 'Informe o valor de comparação.');
-        } else if (!compativelComTipo(valor, condicao.tipo)) {
-          coletor.add(`${campo}.valor`, `Valor incompatível com o tipo ${condicao.tipo}.`);
-        }
-        if (temValores || temVocabulario) {
-          coletor.add(campo, 'A condição admite somente um valor constante.');
-        }
-        break;
-      case 'LISTA': {
-        const lista = condicao.valores;
-        if (!Array.isArray(lista) || lista.length === 0) {
-          coletor.add(`${campo}.valores`, 'Informe ao menos um valor da lista.');
-        } else if (lista.length > LIMITE_ITENS_LISTA) {
-          coletor.add(`${campo}.valores`, `A lista admite no máximo ${LIMITE_ITENS_LISTA} valores.`);
-        } else if (
-          lista.some((item) => typeof item !== 'string' || estaVazio(item) || item.length > LIMITE_TEXTO)
-        ) {
-          coletor.add(`${campo}.valores`, 'A lista contém valores vazios ou inválidos.');
-        }
-        if (temValor || temVocabulario) {
-          coletor.add(campo, 'A condição admite somente a lista literal.');
-        }
-        break;
-      }
-      case 'VOCABULARIO':
-        if (typeof condicao.vocabularioId !== 'string' || !condicao.vocabularioId) {
-          coletor.add(`${campo}.vocabularioId`, 'Selecione o vocabulário oficial e a versão.');
-        } else if (!contexto.vocabulariosDisponiveis.has(condicao.vocabularioId)) {
-          coletor.add(
-            `${campo}.vocabularioId`,
-            'Vocabulário indisponível ou sem origem, versão e licença registradas: a regra fica bloqueada.',
-          );
-        }
-        if (temValor || temValores) {
-          coletor.add(campo, 'A condição de vocabulário não recebe valores literais.');
-        }
-        break;
-    }
-  });
+    return;
+  }
+  const valor = comoTexto(acao.valor);
+  const marcadores = Array.isArray(configuracao.marcadoresAusencia)
+    ? (configuracao.marcadoresAusencia as unknown[])
+    : [];
+  if (typeof valor !== 'string' || estaVazio(valor) || valor.length > LIMITE_TEXTO) {
+    coletor.add('acao.valor', 'Informe o valor literal de preenchimento.');
+  } else if (!compativelComTipo(valor, tipo)) {
+    coletor.add('acao.valor', `O literal deve ser compatível com o tipo ${tipo}.`);
+  } else if (marcadores.includes(valor)) {
+    coletor.add('acao.valor', 'O literal não pode ser um marcador de ausência da própria regra.');
+  }
 }
 
 function validarAcao(coletor: Coletor, acao: unknown, configuracao: Objeto): void {
@@ -228,28 +303,8 @@ function validarAcao(coletor: Coletor, acao: unknown, configuracao: Objeto): voi
   if (!definicao.tiposColuna.includes(alvo.tipo)) {
     coletor.add('acao.coluna', `A ação "${definicao.rotulo}" exige coluna do tipo TEXTO.`);
   }
-  if (acao.tipo === TipoAcao.CONVERTER_CAIXA) {
-    if (!ehEnum(Caixa, acao.caixa)) {
-      coletor.add('acao.caixa', 'Informe MAIUSCULAS ou MINUSCULAS.');
-    }
-  } else if (acao.caixa !== undefined) {
-    coletor.add('acao.caixa', 'Parâmetro não previsto para esta ação.');
-  }
-  if (acao.tipo === TipoAcao.PREENCHER_VAZIO) {
-    const valor = comoTexto(acao.valor);
-    if (typeof valor !== 'string' || estaVazio(valor) || valor.length > LIMITE_TEXTO) {
-      coletor.add('acao.valor', 'Informe o valor literal de preenchimento.');
-    } else if (!compativelComTipo(valor, alvo.tipo)) {
-      coletor.add('acao.valor', `O literal deve ser compatível com o tipo ${alvo.tipo}.`);
-    } else if (
-      Array.isArray(configuracao.marcadoresAusencia) &&
-      (configuracao.marcadoresAusencia as unknown[]).includes(valor)
-    ) {
-      coletor.add('acao.valor', 'O literal não pode ser um marcador de ausência da própria regra.');
-    }
-  } else if (acao.valor !== undefined) {
-    coletor.add('acao.valor', 'Parâmetro não previsto para esta ação.');
-  }
+  validarCaixa(coletor, acao);
+  validarValorPreenchimento(coletor, acao, alvo.tipo, configuracao);
 }
 
 /**
