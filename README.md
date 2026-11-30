@@ -27,6 +27,7 @@ front está em [`front/README.md`](front/README.md).
 | `back/src/cli/` | Scripts de migração, contas de demonstração, vocabulário e limpeza de órfãos |
 | `deploy/` | Imagem do nginx, script do certbot e guia de implantação |
 | `docker-compose.yml` | Produção: banco, migração, back, front e nginx com HTTPS |
+| `docker-compose.easypanel.yml` | Produção no EasyPanel: sem nginx e certbot (HTTPS pelo Traefik) |
 | `docker-compose.hml.yml` | PostgreSQL 16 de desenvolvimento e testes |
 | `database/` | Migrações SQL do PostgreSQL 16 e script de papéis do banco |
 | `front/` | SPA em React 19 + Vite + React Router + Untitled UI (telas T00–T07) |
@@ -81,7 +82,8 @@ cp .env.producao.example .env      # senhas, domínio e e-mail do Let's Encrypt
 docker compose up -d --build       # banco, migração, back, front e nginx com HTTPS
 ```
 
-Detalhes em [`deploy/README.md`](deploy/README.md).
+Detalhes em [`deploy/README.md`](deploy/README.md). Para o EasyPanel, siga
+[`docs/deploy-easypanel.md`](docs/deploy-easypanel.md).
 
 ## Testes e verificações
 

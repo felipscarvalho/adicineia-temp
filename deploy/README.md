@@ -8,11 +8,15 @@
 | `migracao` | Execução única a cada subida: migrações, papel `dataqualisus_app` com privilégios mínimos (ADR-006) e contas de demonstração, se as senhas forem informadas |
 | `back` | API NestJS, conectada como `dataqualisus_app`; CSVs imutáveis no volume `armazenamento` |
 | `manutencao` | A cada `MANUTENCAO_INTERVALO_HORAS` (padrão 6 h): remove sessões vencidas ou encerradas há mais de `SESSOES_RETENCAO_HORAS` e CSVs órfãos com mais de `ORFAOS_CARENCIA_MINUTOS` |
-| `front` | SPA React compilada pelo Vite, servida como arquivos estáticos |
+| `front` | SPA React compilada pelo Vite, servida como arquivos estáticos (também encaminha `/api` ao back, usado no EasyPanel) |
 | `nginx` | HTTPS em 443, redirecionamento de 80, `/api/` para o back e o resto para o front |
 | `certbot` | Emite o certificado do Let's Encrypt (HTTP-01) e renova a cada 12 h |
 
 O ambiente de desenvolvimento e testes continua em `docker-compose.hml.yml`.
+
+No EasyPanel, use `docker-compose.easypanel.yml` como serviço Compose: o Traefik do painel
+assume o papel do `nginx` e do `certbot`. Passo a passo em
+[`docs/deploy-easypanel.md`](../docs/deploy-easypanel.md).
 
 ## Pré-requisitos
 
