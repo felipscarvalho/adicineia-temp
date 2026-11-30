@@ -71,6 +71,37 @@ services:
       migracao:
         condition: service_completed_successfully
 
+  # Rotinas agendadas (P3, L01/L02/BK08): limpeza de sessões vencidas e coleta de CSVs órfãos
+  # com carência, repetidas a cada MANUTENCAO_INTERVALO_HORAS.
+  manutencao:
+    image: dataqualisus-back:producao
+    restart: unless-stopped
+    # A imagem do back verifica a API; este serviço não a serve.
+    healthcheck:
+      disable: true
+    command:
+      - sh
+      - -c
+      - >-
+        while :; do
+        echo "Manutenção iniciada em $$(date -u +%FT%TZ)";
+        node dist/cli/limpar-sessoes.js --retencao-horas=$${SESSOES_RETENCAO_HORAS};
+        node dist/cli/coletar-orfaos.js --carencia-minutos=$${ORFAOS_CARENCIA_MINUTOS};
+        sleep $$(( $${MANUTENCAO_INTERVALO_HORAS} * 3600 ));
+        done
+    environment:
+      # Sessões: DELETE só para o dono do esquema. Órfãos: leitura das versões basta ao papel da API.
+      DATABASE_URL_MIGRACAO: *banco-dono
+      DATABASE_URL: postgres://dataqualisus_app:${SENHA_BANCO_APP:?defina SENHA_BANCO_APP}@db:5432/${POSTGRES_DB:-dataqualisus}
+      SESSOES_RETENCAO_HORAS: ${SESSOES_RETENCAO_HORAS:-24}
+      ORFAOS_CARENCIA_MINUTOS: ${ORFAOS_CARENCIA_MINUTOS:-60}
+      MANUTENCAO_INTERVALO_HORAS: ${MANUTENCAO_INTERVALO_HORAS:-6}
+    volumes:
+      - armazenamento:/dados/armazenamento
+    depends_on:
+      migracao:
+        condition: service_completed_successfully
+
   front:
     build:
       context: ./front

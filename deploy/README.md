@@ -7,6 +7,7 @@
 | `db` | PostgreSQL 16 (volume `pgdata`) |
 | `migracao` | Execução única a cada subida: migrações, papel `dataqualisus_app` com privilégios mínimos (ADR-006) e contas de demonstração, se as senhas forem informadas |
 | `back` | API NestJS, conectada como `dataqualisus_app`; CSVs imutáveis no volume `armazenamento` |
+| `manutencao` | A cada `MANUTENCAO_INTERVALO_HORAS` (padrão 6 h): remove sessões vencidas ou encerradas há mais de `SESSOES_RETENCAO_HORAS` e CSVs órfãos com mais de `ORFAOS_CARENCIA_MINUTOS` |
 | `front` | SPA React compilada pelo Vite, servida como arquivos estáticos |
 | `nginx` | HTTPS em 443, redirecionamento de 80, `/api/` para o back e o resto para o front |
 | `certbot` | Emite o certificado do Let's Encrypt (HTTP-01) e renova a cada 12 h |
@@ -45,8 +46,10 @@ docker compose run --rm migracao node dist/cli/importar-vocabulario.js \
   --arquivo=/dados/importacao/cid10.csv --nome=CID-10 \
   --origem="<fonte oficial>" --versao="<versão>" --licenca="<condições de uso>"
 
-# Remover arquivos CSV órfãos de tratamentos revertidos (DA02)
-docker compose exec back node dist/cli/coletar-orfaos.js
+# Rodar as rotinas de manutenção na hora (o serviço manutencao já as repete sozinho)
+docker compose exec manutencao node dist/cli/limpar-sessoes.js
+docker compose exec manutencao node dist/cli/coletar-orfaos.js
+docker compose logs manutencao     # resultado de cada execução
 
 # Cópia de segurança do banco
 docker compose exec db pg_dump -U dataqualisus dataqualisus > backup-$(date +%F).sql
