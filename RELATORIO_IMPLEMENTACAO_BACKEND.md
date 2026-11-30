@@ -725,3 +725,59 @@ do README segue o último da tabela.
 | `c620f07` | `POST /auth/entrar` e `GET /auth/sessao` devolvem `permissoes` (`operacoesDoPapel` em `auth/matriz-permissoes.ts`), para a interface ocultar ações vedadas | 320/320 unitários e 102/102 de integração aprovados; CT007 confere o novo campo |
 
 O frontend que consome esta API está descrito em `RELATORIO_IMPLEMENTACAO_FRONTEND.md`.
+
+## 14. Itens do backlog do P3 implementados para o P4 (30/11/2026)
+
+Os itens vêm das seções 13 e 14 do P3: backlog BK01–BK15, débitos DA01–DA10, limitações L01–L09 e
+questões Q01–Q03. Todos os commits seguem Conventional Commits e foram enviados à `main`, exceto o
+ensaio do CTN006, que ficou numa branch própria.
+
+| Item do P3 | Implementação | Commit | Evidência |
+|------------|---------------|--------|-----------|
+| L06, BK09 | Limitação de tentativas por conta (5) e por IP (20) em 15 min, HTTP 429 com `Retry-After`, zerada após entrada correta | `f0105b5`, `f07b915` | `limitador-tentativas.spec.ts`, `ctn003-limite-tentativas.e2e-spec.ts`; ensaio pelo nginx |
+| L03, DA10, BK07 | `GET /api/saude` com 503 quando `SELECT 1` falha; `X-Request-Id` gerado ou repassado pelo nginx; logs JSON com método, rota, status e duração | `d1a9328` | `saude-disponibilidade.e2e-spec.ts`; banco parado na pilha de produção: 503, e 200 ao voltar |
+| L01, BK08 | `npm run sessoes:limpar` (dono do esquema; o papel da API segue sem DELETE) | `19b3f3a` | `l01-limpeza-sessoes.e2e-spec.ts` |
+| L02, DA02, BK08 | Serviço `manutencao` no compose repete a limpeza de sessões e a coleta de órfãos | `0524c20` | Logs do serviço na pilha de produção |
+| BK15 | `npm audit --omit=dev` e cobertura mínima na CI; dependências vulneráveis atualizadas (NestJS 11.2.12, csv-parse 7.0.3 e outras) | `7573d53`, `ddcc71f` | 0 vulnerabilidades de execução no back e no front |
+| DA07, BK14 | Testes unitários de regras e auditoria | `8d4357f` | Cobertura de `rules` de 76,9% para 93,5%; `audit` de 47,9% para 100% |
+| DA08, BK14 | `npm run qualidade` (complexidade e duplicação) e refatoração dos pontos críticos | `8850556` | `docs/qualidade-backend.md`: complexidade máxima de 34 para 14 |
+| L07, DA09 | Imagens Docker construídas na CI e publicadas no GHCR quando houver tag `v*` | `ed82ae3` | `.github/workflows/imagens.yml` |
+| L05, BK06 | Ensaio CTN006 na branch `ensaio/ctn006-operador` | `55db788` (branch), `d4a80c2` | `docs/ensaio-ctn006.md`: só o módulo de regras mudou; regressão CT001–CT007 aprovada |
+| L08, BK03, DA01, D01 | Ensaio de carga com 1 a 16 simulações simultâneas, pools de 2 e 4, e cancelamento no limite | `9685dee` | `docs/ensaio-desempenho.md`: 16 simultâneas em 5,6 s; fila externa não adotada |
+| L04, BK10, Q02, Q03 | Scripts de cópia e restauração do banco e dos CSVs; política de migrações que só avançam; acesso administrativo; HTTPS | `e0b2e16` | Ciclo cópia → destruição → restauração ensaiado, com o mesmo SHA-256 |
+| BK05 (CTN007) | Fluxo E2E no Chromium e no Firefox; XLSX aberto no LibreOffice Calc e PDFs no pdftotext | `b99ff79` | `docs/ensaio-compatibilidade.md`: 28/28 conferências |
+| Q01, BK02 | Conversor da tabela de subcategorias da CID-10 do DATASUS para o importador | `0c989ba` | `converter-cid10-datasus.spec.ts` |
+
+Resultado final na `main`:
+
+| Verificação | Resultado |
+|-------------|-----------|
+| Back | 374 testes unitários e 109 de integração aprovados; cobertura de 82,06% das linhas; `npm run qualidade` aprovado; 0 vulnerabilidades de execução |
+| Front | 107 testes aprovados; E2E aprovado no Chromium e no Firefox |
+
+### 14.1 Situação das pendências da seção 10.2
+
+| ID | Situação |
+|----|----------|
+| P01 | Conversor pronto. Falta a equipe obter o arquivo oficial do DATASUS, confirmar a licença e importar |
+| P02 | Resolvida pela SPA (ver `RELATORIO_IMPLEMENTACAO_FRONTEND.md`); o CTN007 foi executado; o CTN004 segue com a equipe |
+| P03 | Resolvida (ensaio CTN006 em branch) |
+| P04 | Resolvida (ensaio de desempenho) |
+| P05, P11 | Pipelines ampliados; a execução no GitHub Actions ainda precisa ser conferida pela equipe |
+| P06 | Resolvida (agendamento no serviço `manutencao`) |
+| P07 | Resolvida (`sessoes:limpar`) |
+| P08 | Resolvida (limitação de tentativas) |
+| P12 | Resolvida (seção "Acesso administrativo ao banco" de `deploy/README.md`) |
+| P09, P10 | Sem mudança, conforme RF006 e ADR-008 |
+| P13 | Segue com a equipe (BK13: escolher um dataset aberto com origem e licença) |
+
+### 14.2 Itens que dependem da equipe
+
+| Item | O que falta |
+|------|-------------|
+| BK02, Q01 | Obter `CID-10-SUBCATEGORIAS.CSV` no DATASUS, confirmar as condições de uso e importar (comando em `deploy/README.md`) |
+| BK04 (CTN004) | Walkthrough de usabilidade com integrantes da equipe |
+| BK05 (complemento) | Conferir num Firefox instalado o clique do mouse na confirmação do tratamento (`docs/ensaio-compatibilidade.md`) e, se houver Excel, abrir o XLSX nele |
+| BK11 | Registrar a revisão por pares e a CI verde no GitHub |
+| BK12 | Decidir a versão, publicar a tag (que dispara a publicação das imagens) e registrar o aceite de CA001–CA007 |
+| BK13 | Escolher um dataset público, com origem e licença, sem dados pessoais |
