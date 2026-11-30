@@ -58,8 +58,8 @@ export class LimitadorTentativas {
 
   registrarFalha(email: string, ip: string): void {
     const instante = this.agora();
-    this.contarFalha(chaveConta(email), this.configuracao.loginMaxFalhasConta, instante, 'conta');
-    this.contarFalha(chaveIp(ip), this.configuracao.loginMaxFalhasIp, instante, `IP ${ip}`);
+    this.contarFalha(chaveConta(email), this.configuracao.loginMaxFalhasConta, instante, 'uma conta');
+    this.contarFalha(chaveIp(ip), this.configuracao.loginMaxFalhasIp, instante, `o IP ${ip}`);
   }
 
   registrarSucesso(email: string, ip: string): void {
@@ -75,9 +75,9 @@ export class LimitadorTentativas {
     if (registro.falhas.length >= limite) {
       registro.bloqueadoAte = instante + this.configuracao.loginBloqueioMinutos * 60_000;
       registro.falhas = [];
-      // O e-mail não vai para o log; o alvo da conta é identificado apenas como "conta".
+      // O e-mail não vai para o log; a conta aparece só como "uma conta".
       this.logger.warn(
-        `Tentativas de autenticação excessivas: ${alvo} bloqueado(a) por ${this.configuracao.loginBloqueioMinutos} min.`,
+        `Tentativas de autenticação excessivas para ${alvo}: bloqueio de ${this.configuracao.loginBloqueioMinutos} min.`,
       );
     }
     // Reinsere no fim do mapa (ordem de inserção) para descartar primeiro as chaves mais antigas.
