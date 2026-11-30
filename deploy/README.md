@@ -57,18 +57,68 @@ docker compose run --rm migracao node dist/cli/importar-vocabulario.js \
 docker compose exec manutencao node dist/cli/limpar-sessoes.js
 docker compose exec manutencao node dist/cli/coletar-orfaos.js
 docker compose logs manutencao     # resultado de cada execução
-
-# Cópia de segurança do banco
-docker compose exec db pg_dump -U dataqualisus dataqualisus > backup-$(date +%F).sql
 ```
 
-Os CSVs ficam no volume `dataqualisus_armazenamento`; faça backup dele junto com o banco, já que as
-versões referenciam os arquivos pelo SHA-256.
+## Cópia de segurança e restauração
+
+O banco e os CSVs andam juntos: cada versão do banco referencia um arquivo do volume
+`dataqualisus_armazenamento` pelo SHA-256. Os scripts copiam e restauram os dois de uma vez.
+
+```bash
+deploy/scripts/backup.sh                      # cria backups/<instante UTC>/ com banco.dump,
+                                              # armazenamento.tar.gz e SHA256SUMS
+deploy/scripts/restaurar.sh backups/<instante> --confirmar
+```
+
+A restauração confere as somas SHA-256 e para a API e a manutenção. Em seguida, substitui o banco
+(`pg_restore --clean`, numa única transação) e o conteúdo do volume de CSVs, e sobe os serviços de
+novo. Gatilhos de imutabilidade e permissões do papel `dataqualisus_app` voltam junto com o banco.
+O ciclo de cópia, destruição dos volumes e restauração foi ensaiado em 30/11/2026: o dataset voltou
+com o mesmo SHA-256 e os registros legíveis.
+
+Recomendações:
+
+* Faça uma cópia antes de cada atualização (`git pull` + `docker compose up -d --build`).
+* Agende a cópia diária no servidor (por exemplo, `0 3 * * * cd /srv/dataqualisus && deploy/scripts/backup.sh`).
+* Guarde as cópias fora do servidor. Elas contêm os hashes das senhas e os datasets.
+
+## Migrações: só avançam
+
+Os scripts de `database/migrations` não têm versão de reversão (*down*). Essa é uma decisão
+deliberada para o MVP (L04), porque as tabelas de versões, revisões e auditoria são imutáveis e uma
+reversão automática poderia apagar rastros. Se uma migração nova causar problema:
+
+1. Volte o código para o commit anterior (`git checkout <commit>`).
+2. Restaure a cópia feita antes da atualização (`deploy/scripts/restaurar.sh ... --confirmar`).
+3. Suba a pilha de novo (`docker compose up -d --build`).
+
+Correções de esquema entram sempre como uma migração nova, nunca editando uma já aplicada.
+
+## Acesso administrativo ao banco (Q03)
+
+* O banco não publica porta no servidor. O acesso administrativo exige entrar no servidor por SSH e
+  executar `docker compose exec db psql -U dataqualisus dataqualisus`.
+* A senha do dono do esquema (`POSTGRES_PASSWORD`) fica só no `.env` do servidor, com permissão 600.
+  Apenas os responsáveis pela infraestrutura da equipe têm acesso SSH.
+* Alterações feitas por esse acesso não passam pela auditoria da aplicação. Use-o só para
+  manutenção (cópia, restauração, diagnóstico) e registre cada intervenção, com data, responsável e
+  motivo, no registro de operações da equipe.
+* A API nunca usa o dono do esquema: ela se conecta como `dataqualisus_app`, sem UPDATE ou DELETE em
+  versões, revisões e auditoria (ADR-006).
+
+## HTTPS fora de localhost (Q02)
+
+O cookie de sessão é `Secure`, então o navegador só o envia por HTTPS. Em produção, o nginx deste
+diretório termina o TLS com certificado do Let's Encrypt e repassa as chamadas à API pela rede
+interna do Compose. Não exponha a API por HTTP fora de `localhost`. Em outro servidor, aponte o DNS
+para ele e ajuste `DOMINIO` no `.env`.
 
 ## Segurança
 
 * O `.env` contém as senhas do dono do esquema e do papel da aplicação; mantenha-o fora do Git e com
   permissão restrita (`chmod 600 .env`).
+* A entrada é limitada a 5 falhas por conta e 20 por IP a cada 15 minutos (HTTP 429 durante o
+  bloqueio); ajuste com as variáveis `LOGIN_*`.
 * O dono do esquema só é usado pela migração; a API usa `dataqualisus_app`, sem UPDATE/DELETE na
   auditoria e nas versões.
 * As contas de demonstração têm a senha redefinida a cada subida enquanto `SEED_SENHA_*` estiver

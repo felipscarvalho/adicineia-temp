@@ -48,7 +48,7 @@ cd back
 npm ci
 cp ../.env.example .env                       # ajuste URLs, senhas e diretório de armazenamento
 npm run db:migrar                             # aplica database/migrations (usa DATABASE_URL_MIGRACAO)
-psql "$DATABASE_URL_MIGRACAO" -v senha_app="'troque-esta-senha'" -f ../database/papeis.sql
+SENHA_BANCO_APP=troque-esta-senha npm run db:papeis   # papel dataqualisus_app (usa DATABASE_URL_MIGRACAO)
 npm run db:seed                               # contas de demonstração (senhas SEED_SENHA_* do .env)
 npm run vocabulario:importar -- --arquivo=<cid10.csv> --nome=CID-10 \
   --origem="<fonte oficial>" --versao="<versão>" --licenca="<condições de uso>"

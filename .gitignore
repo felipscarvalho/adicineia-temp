@@ -22,3 +22,6 @@ back/armazenamento/
 
 # Arquivos de vocabulário oficial para importação no servidor
 /dados/
+
+# Cópias de segurança geradas por deploy/scripts/backup.sh
+/backups/

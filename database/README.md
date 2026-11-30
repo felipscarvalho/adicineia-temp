@@ -21,11 +21,14 @@ SHA-256, guardado no diretório `ARMAZENAMENTO_DIR` (ADR-003).
 `papeis.sql` cria o usuário `dataqualisus_app`, usado pela API em `DATABASE_URL`, com privilégios
 mínimos (ADR-006): `SELECT`/`INSERT` em todas as tabelas, `UPDATE` apenas nas tabelas com mudança
 de estado prevista e nenhum `UPDATE`/`DELETE`/`TRUNCATE` em versões, revisões e auditoria. Execute
-como dono do esquema, depois das migrações:
+como dono do esquema, depois das migrações (em `back/`):
 
 ```bash
-psql "$DATABASE_URL_MIGRACAO" -v senha_app="'troque-esta-senha'" -f database/papeis.sql
+SENHA_BANCO_APP=<senha com 12+ caracteres> npm run db:papeis   # usa DATABASE_URL_MIGRACAO
 ```
 
-O dono do esquema (usado só nas migrações) mantém acesso administrativo; esse acesso deve ser
-restrito à equipe responsável pela infraestrutura e documentado (ADR-006, Q04).
+Em produção, o serviço `migracao` do `docker-compose.yml` faz as migrações e este passo a cada subida.
+
+O dono do esquema (usado só nas migrações e na limpeza de sessões) mantém acesso administrativo.
+Quem tem esse acesso e como usá-lo está em `deploy/README.md`, seção "Acesso administrativo ao banco".
+As migrações só avançam; a reversão é feita pela restauração de uma cópia (mesmo documento).
