@@ -15,14 +15,24 @@ export default defineConfig({
     workers: 1,
     reporter: [["list"], ["html", { open: "never" }]],
     use: {
-        ...devices["Desktop Chrome"],
         baseURL: "http://localhost:3001",
         locale: "pt-BR",
         // Resolução mínima da RNF007.
         viewport: { width: 1366, height: 768 },
         trace: "retain-on-failure",
-        launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
     },
+    // CTN007 (RNF007): o mesmo fluxo em Chromium e Firefox, na resolução mínima de 1366 × 768.
+    projects: [
+        {
+            name: "chromium",
+            use: {
+                ...devices["Desktop Chrome"],
+                viewport: { width: 1366, height: 768 },
+                launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
+            },
+        },
+        { name: "firefox", use: { ...devices["Desktop Firefox"], viewport: { width: 1366, height: 768 } } },
+    ],
     webServer: [
         {
             // Prepara banco, contas e vocabulário e só então inicia a API compilada.

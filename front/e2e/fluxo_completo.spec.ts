@@ -9,7 +9,6 @@ import { CONTAS, RAIZ } from "./ambiente";
  */
 
 const CSV_ATENDIMENTOS = path.join(RAIZ, "tests", "fixtures", "csv", "atendimentos.csv");
-const NOME_DATASET = "Atendimentos E2E";
 
 async function entrar(page: Page, conta: { email: string; senha: string }) {
     await page.goto("/login");
@@ -36,7 +35,11 @@ async function criarRegra(page: Page, preencher: (dialogo: Locator) => Promise<v
     await expect(dialogo).toBeHidden();
 }
 
-test("fluxo completo do MVP pela interface com os três perfis", async ({ page }) => {
+test("fluxo completo do MVP pela interface com os três perfis", async ({ page, browserName }, testInfo) => {
+    // Chromium e Firefox usam o mesmo banco do ensaio: os nomes levam o navegador para não colidir.
+    const NOME_DATASET = `Atendimentos E2E ${browserName}`;
+    const sufixo = `(${browserName})`;
+    const saidas = path.join(testInfo.outputDir, "..", "saidas", browserName);
     // T00 + T01: analista entra, importa o CSV e confere a versão 1.
     await entrar(page, CONTAS.analista);
     await expect(page).toHaveURL(/\/datasets$/);
@@ -54,7 +57,7 @@ test("fluxo completo do MVP pela interface com os três perfis", async ({ page }
     // T03: três regras, uma de cada dimensão, com ações do catálogo.
     await page.getByRole("link", { name: "Regras" }).click();
     await criarRegra(page, async (dialogo) => {
-        await dialogo.getByLabel(/Nome da regra/).fill("Sexo informado");
+        await dialogo.getByLabel(/Nome da regra/).fill(`Sexo informado ${sufixo}`);
         await dialogo.getByRole("textbox", { name: /^Coluna 1/ }).fill("sexo");
         await dialogo.getByLabel(/Marcadores de ausência/).fill("ignorado");
         await escolher(page, dialogo, /Ação$/, /Preencher campo vazio/);
@@ -62,13 +65,13 @@ test("fluxo completo do MVP pela interface com os três perfis", async ({ page }
         await dialogo.getByLabel(/Valor literal/).fill("NAO_INFORMADO");
     });
     await criarRegra(page, async (dialogo) => {
-        await dialogo.getByLabel(/Nome da regra/).fill("Atendimento sem repetição");
+        await dialogo.getByLabel(/Nome da regra/).fill(`Atendimento sem repetição ${sufixo}`);
         await escolher(page, dialogo, /Dimensão/, /Unicidade/);
         await dialogo.getByRole("textbox", { name: /^Coluna 1/ }).fill("id_atendimento");
         await escolher(page, dialogo, /Ação$/, /Remover repetições/);
     });
     await criarRegra(page, async (dialogo) => {
-        await dialogo.getByLabel(/Nome da regra/).fill("Idade entre 0 e 120");
+        await dialogo.getByLabel(/Nome da regra/).fill(`Idade entre 0 e 120 ${sufixo}`);
         await escolher(page, dialogo, /Dimensão/, /Validade/);
         for (const [operador, valor] of [
             [/maior ou igual a/, "0"],
@@ -85,19 +88,19 @@ test("fluxo completo do MVP pela interface com os três perfis", async ({ page }
             await condicao.getByLabel(/^Valor/).fill(valor);
         }
     });
-    await expect(page.getByRole("row")).toHaveCount(4);
+    await expect(page.getByRole("row").filter({ hasText: sufixo })).toHaveCount(3);
 
     // T02: conjunto com as três regras e associação ao dataset.
     await page.getByRole("link", { name: "Conjuntos" }).click();
     await page.getByRole("button", { name: "Novo conjunto" }).click();
     const novoConjunto = page.getByRole("dialog", { name: "Novo conjunto de regras" });
-    await novoConjunto.getByLabel(/^Nome/).fill("Conjunto E2E");
-    for (const regra of [/Sexo informado/, /Atendimento sem repetição/, /Idade entre 0 e 120/]) {
-        await escolher(page, novoConjunto, /Adicionar regra/, regra);
+    await novoConjunto.getByLabel(/^Nome/).fill(`Conjunto E2E ${sufixo}`);
+    for (const regra of ["Sexo informado", "Atendimento sem repetição", "Idade entre 0 e 120"]) {
+        await escolher(page, novoConjunto, /Adicionar regra/, new RegExp(`${regra} \\(${browserName}\\)`));
     }
     await novoConjunto.getByRole("button", { name: "Criar conjunto" }).click();
     await expect(novoConjunto).toBeHidden();
-    await page.getByRole("link", { name: "Conjunto E2E" }).click();
+    await page.getByRole("link", { name: `Conjunto E2E ${sufixo}` }).click();
     await escolher(page, page, /Associar a um dataset ativo/, new RegExp(NOME_DATASET));
     await page.getByRole("button", { name: "Associar", exact: true }).click();
     await expect(page.getByRole("link", { name: NOME_DATASET })).toBeVisible();
@@ -106,20 +109,29 @@ test("fluxo completo do MVP pela interface com os três perfis", async ({ page }
     await page.getByRole("link", { name: "Simulações" }).click();
     await escolher(page, page, /Dataset$/, new RegExp(NOME_DATASET));
     await escolher(page, page, /Versão$/, /^v1/);
-    await escolher(page, page, /Conjunto de regras/, /Conjunto E2E/);
+    await escolher(page, page, /Conjunto de regras/, new RegExp(`Conjunto E2E \\(${browserName}\\)`));
     await page.getByRole("button", { name: "Simular", exact: true }).click();
     await expect(page).toHaveURL(/\/simulacoes\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { name: "Violações por regra" })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("row", { name: /Sexo informado/ })).toContainText("3, 8, 14");
-    await expect(page.getByRole("row", { name: /Atendimento sem repetição/ })).toContainText("6, 16");
-    await expect(page.getByRole("row", { name: /Idade entre 0 e 120/ })).toContainText("4, 9, 11");
+    await expect(page.getByRole("row", { name: new RegExp(`Sexo informado \\(${browserName}\\)`) })).toContainText("3, 8, 14");
+    await expect(page.getByRole("row", { name: new RegExp(`Atendimento sem repetição \\(${browserName}\\)`) })).toContainText("6, 16");
+    await expect(page.getByRole("row", { name: new RegExp(`Idade entre 0 e 120 \\(${browserName}\\)`) })).toContainText("4, 9, 11");
     await expect(page.getByText("Conferido: original intacto")).toBeVisible();
 
     // T05: revisão e confirmação explícita do tratamento.
     await page.getByRole("button", { name: "Revisar e aplicar" }).click();
     const confirmacao = page.getByRole("dialog", { name: "Confirmar tratamento?" });
     await expect(confirmacao.getByRole("button", { name: "Aplicar tratamento" })).toBeDisabled();
-    await confirmacao.getByText("Revisei as ações, a ordem e a prévia das alterações.").click();
+    const revisado = confirmacao.getByRole("checkbox", { name: "Revisei as ações, a ordem e a prévia das alterações." });
+    if (browserName === "firefox") {
+        // No Firefox automatizado pelo Playwright, o clique do mouse não alterna o Checkbox do React Aria
+        // (reproduzido isoladamente da 1.5.0 à 1.22.1); o teclado alterna. Ver docs/ensaio-compatibilidade.md.
+        await revisado.focus();
+        await page.keyboard.press("Space");
+    } else {
+        await confirmacao.getByText("Revisei as ações, a ordem e a prévia das alterações.").click();
+    }
+    await expect(revisado).toBeChecked();
     await confirmacao.getByRole("button", { name: "Aplicar tratamento" }).click();
     await expect(page.getByRole("heading", { name: "Tratamento confirmado" })).toBeVisible();
     await expect(page.getByText("v2", { exact: true })).toBeVisible();
@@ -138,6 +150,10 @@ test("fluxo completo do MVP pela interface com os três perfis", async ({ page }
     await expect(page.getByText(/3 de 3 dimensões · completa/)).toBeVisible();
     const [planilha] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Exportar XLSX" }).click()]);
     expect(planilha.suggestedFilename()).toMatch(/^diagnostico-.+-v1\.xlsx$/);
+    await planilha.saveAs(path.join(saidas, "diagnostico.xlsx"));
+    const [relatorio] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Exportar PDF" }).click()]);
+    expect(relatorio.suggestedFilename()).toMatch(/^diagnostico-.+-v1\.pdf$/);
+    await relatorio.saveAs(path.join(saidas, "diagnostico.pdf"));
     await page.goto("/datasets");
     await expect(page.getByText("Acesso não permitido")).toBeVisible();
     await sair(page);
@@ -152,6 +168,7 @@ test("fluxo completo do MVP pela interface com os três perfis", async ({ page }
     await expect(page.getByText("Repetia a linha 1")).toBeVisible();
     const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Exportar PDF" }).click()]);
     expect(pdf.suggestedFilename()).toMatch(/^extrato-auditoria-.+\.pdf$/);
+    await pdf.saveAs(path.join(saidas, "extrato-auditoria.pdf"));
     await sair(page);
 
     // Após o logout, a área logada volta para a autenticação.

@@ -59,7 +59,11 @@ jobs:
         run: npm ci && npm run build
       - name: Navegador
         working-directory: front
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium firefox
       - name: Ensaio ponta a ponta
         working-directory: front
         run: npm run test:e2e
+      # CTN007: XLSX aberto no LibreOffice Calc e PDFs lidos pelo pdftotext, conferidos com o gabarito.
+      - name: Conferência das saídas exportadas
+        working-directory: front
+        run: sudo apt-get install -y -qq poppler-utils && sh e2e/conferir_saidas.sh
