@@ -1,4 +1,5 @@
-# Integração contínua do backend (P3, seção 9): lint, compilação e testes unitários e de integração.
+# Integração contínua do backend (P3, seção 9): auditoria de dependências, lint, compilação, testes
+# unitários com cobertura mínima, medição de qualidade e testes de integração.
 name: back
 
 on:
@@ -34,11 +35,16 @@ jobs:
           cache: npm
           cache-dependency-path: back/package-lock.json
       - run: npm ci
+      # Dependências de execução sem vulnerabilidades conhecidas (BK15).
+      - run: npm audit --omit=dev
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
-      - run: npm test
+      # Reprova o job se a cobertura unitária cair abaixo do mínimo de jest.config.js (BK15).
+      - run: npm run test:cov
+      # Complexidade até 15 por função e duplicação até 3% (BK14, docs/qualidade-backend.md).
+      - run: npm run qualidade
       - run: npm run test:integracao
         env:
           TEST_DATABASE_URL: postgres://dataqualisus:dataqualisus_dev@localhost:55432/dataqualisus_teste

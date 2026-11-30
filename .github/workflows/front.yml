@@ -21,10 +21,12 @@ jobs:
           cache: npm
           cache-dependency-path: front/package-lock.json
       - run: npm ci
+      - run: npm audit --omit=dev
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      # Reprova o job se a cobertura cair abaixo do mínimo de vitest.config.ts (BK15).
+      - run: npm run test:cov
       - run: npm run build
 
   ponta-a-ponta:

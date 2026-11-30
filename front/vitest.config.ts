@@ -15,6 +15,8 @@ export default defineConfig({
         testTimeout: 15000,
         coverage: {
             provider: "v8",
+            // Mínimo abaixo da medição atual; a CI reprova se a cobertura cair.
+            thresholds: { statements: 85, branches: 82, functions: 80, lines: 88 },
             include: ["src/**/*.{ts,tsx}"],
             exclude: [
                 "src/components/base/**",
