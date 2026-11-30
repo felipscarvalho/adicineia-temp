@@ -111,6 +111,16 @@ export const REGISTRO_OPERADORES: Readonly<Record<string, DefinicaoOperador>> = 
     tipos: ORDENAVEIS,
     parametro: 'CONSTANTE',
     avaliar: comparar((a, b) => a <= b),
+  }, // Ensaio CTN006 (RNF006): operador acrescentado somente neste registro.
+  COMECA_COM: {
+    codigo: 'COMECA_COM',
+    rotulo: 'começa com',
+    tipos: [TipoColuna.TEXTO],
+    parametro: 'CONSTANTE',
+    avaliar: (valor, _tipo, parametros) =>
+      !estaVazio(valor) &&
+      parametros.constante !== undefined &&
+      valor.startsWith(String(parametros.constante)),
   },
 };
 

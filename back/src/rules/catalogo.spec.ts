@@ -13,6 +13,7 @@ describe('descreverCatalogo (P1, seção 8.3)', () => {
   it('lista exatamente os operadores do catálogo fechado', () => {
     expect(catalogo.operadores.map((o) => o.codigo).sort()).toEqual(
       [
+        'COMECA_COM',
         'DIFERENTE',
         'IGUAL',
         'MAIOR',
