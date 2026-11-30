@@ -35,6 +35,13 @@ emissões do Let's Encrypt, use `CERTBOT_STAGING=1` na primeira subida e, depois
 volume de certificados (`docker compose down && docker volume rm dataqualisus_letsencrypt`) e suba
 de novo com `CERTBOT_STAGING=0`.
 
+## Imagens versionadas
+
+O workflow `imagens` constrói as imagens da API, da SPA e do nginx a cada push na `main`. Quando a
+equipe publica uma tag de versão (`git tag v0.2.0 && git push origin v0.2.0`), as imagens são
+enviadas ao GitHub Container Registry como `ghcr.io/<dono>/dataqualisus-{back,front,nginx}:0.2.0`.
+No servidor, basta apontar `image:` do compose para essa versão em vez de construir localmente.
+
 ## Operação
 
 ```bash
