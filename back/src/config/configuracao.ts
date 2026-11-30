@@ -4,6 +4,8 @@
  */
 export interface Configuracao {
   porta: number;
+  /** `json` (uma linha por evento, para coleta) ou `texto` (legível no terminal). */
+  logFormato: 'json' | 'texto';
   bancoUrl: string;
   armazenamentoDir: string;
   corsOrigem: string[];
@@ -38,8 +40,13 @@ export function carregarConfiguracao(env: NodeJS.ProcessEnv = process.env): Conf
   if (!bancoUrl) {
     throw new Error('Variável de ambiente DATABASE_URL não definida.');
   }
+  const logFormato = env.LOG_FORMATO?.trim() || (env.NODE_ENV === 'production' ? 'json' : 'texto');
+  if (logFormato !== 'json' && logFormato !== 'texto') {
+    throw new Error('Variável de ambiente LOG_FORMATO inválida: use json ou texto.');
+  }
   return {
     porta: inteiro(env.PORTA, 3000, 'PORTA'),
+    logFormato,
     bancoUrl,
     armazenamentoDir: env.ARMAZENAMENTO_DIR?.trim() || './armazenamento',
     corsOrigem: (env.CORS_ORIGEM ?? 'http://localhost:5173')

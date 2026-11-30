@@ -15,6 +15,13 @@ describe('carregarConfiguracao', () => {
     expect(configuracao.loginBloqueioMinutos).toBe(15);
   });
 
+  it('usa logs JSON em produção e texto fora dela, aceitando só json ou texto', () => {
+    expect(carregarConfiguracao({ DATABASE_URL: 'x', NODE_ENV: 'production' }).logFormato).toBe('json');
+    expect(carregarConfiguracao({ DATABASE_URL: 'x' }).logFormato).toBe('texto');
+    expect(carregarConfiguracao({ DATABASE_URL: 'x', LOG_FORMATO: 'json' }).logFormato).toBe('json');
+    expect(() => carregarConfiguracao({ DATABASE_URL: 'x', LOG_FORMATO: 'xml' })).toThrow('LOG_FORMATO');
+  });
+
   it('exige DATABASE_URL', () => {
     expect(() => carregarConfiguracao({})).toThrow('DATABASE_URL');
   });

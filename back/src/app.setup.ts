@@ -2,6 +2,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { FiltroExcecoes } from './common/filtros/filtro-excecoes';
+import { middlewareRequisicao } from './common/observabilidade/middleware-requisicao';
 import { Configuracao } from './config/configuracao';
 
 /**
@@ -14,6 +15,7 @@ export function configurarAplicacao(app: INestApplication, configuracao: Configu
   // Com proxy reverso (nginx), o IP real vem de X-Forwarded-For; sem proxy, a conexão direta.
   express.set('trust proxy', configuracao.proxySaltosConfiaveis);
   app.setGlobalPrefix('api');
+  app.use(middlewareRequisicao);
   app.use(cookieParser());
   app.useGlobalPipes(
     new ValidationPipe({
@@ -27,7 +29,8 @@ export function configurarAplicacao(app: INestApplication, configuracao: Configu
   app.enableCors({
     origin: configuracao.corsOrigem,
     credentials: true,
-    allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+    allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'X-Request-Id'],
+    exposedHeaders: ['X-Request-Id'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   });
 }
