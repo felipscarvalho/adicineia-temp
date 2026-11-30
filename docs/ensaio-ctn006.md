@@ -5,7 +5,7 @@ e seu registro, e executar a regressão CT001–CT007.
 
 | Item | Registro |
 |------|----------|
-| Branch | `ensaio/ctn006-operador` (não integrada à `main`) |
+| Branch | `ensaio/ctn006-operador`, integrada à `main` no merge `5828b05` (30/11/2026) |
 | Commit do ensaio | `55db788` |
 | Base | `ed82ae3` (main em 30/11/2026) |
 | Operador | `COMECA_COM` ("começa com"), só para colunas de texto, com uma constante |
@@ -40,5 +40,10 @@ teste de forma consciente. Depois da atualização, toda a regressão passou.
 ## Conclusão
 
 O ponto de extensão do ADR-002 se confirma: um operador novo exige mudar o registro e os testes do
-próprio módulo de regras, sem tocar nos demais módulos nem nos contratos de saída. O operador não foi
-levado à `main`, porque o catálogo da P1 continua fechado.
+próprio módulo de regras, sem tocar nos demais módulos nem nos contratos de saída.
+
+Por decisão da equipe, a branch foi integrada à `main`. Com isso, o catálogo publicado passa a ter o
+operador `COMECA_COM` ("começa com", só para texto) além dos operadores da P1, seção 8.3. Essa
+ampliação precisa ser registrada como mudança de requisito no P4, ou revertida com
+`git revert -m 1 5828b05` se a equipe preferir manter o catálogo da P1 sem acréscimos. Depois do
+merge, a `main` passou em toda a verificação: 376 testes unitários, 112 de integração e 107 do front.

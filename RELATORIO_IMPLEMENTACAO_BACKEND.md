@@ -729,8 +729,8 @@ O frontend que consome esta API está descrito em `RELATORIO_IMPLEMENTACAO_FRONT
 ## 14. Itens do backlog do P3 implementados para o P4 (30/11/2026)
 
 Os itens vêm das seções 13 e 14 do P3: backlog BK01–BK15, débitos DA01–DA10, limitações L01–L09 e
-questões Q01–Q03. Todos os commits seguem Conventional Commits e foram enviados à `main`, exceto o
-ensaio do CTN006, que ficou numa branch própria.
+questões Q01–Q03. Todos os commits seguem Conventional Commits e foram enviados à `main`; o ensaio do CTN006 foi
+feito numa branch própria e integrado depois por merge.
 
 | Item do P3 | Implementação | Commit | Evidência |
 |------------|---------------|--------|-----------|
@@ -742,7 +742,7 @@ ensaio do CTN006, que ficou numa branch própria.
 | DA07, BK14 | Testes unitários de regras e auditoria | `8d4357f` | Cobertura de `rules` de 76,9% para 93,5%; `audit` de 47,9% para 100% |
 | DA08, BK14 | `npm run qualidade` (complexidade e duplicação) e refatoração dos pontos críticos | `8850556` | `docs/qualidade-backend.md`: complexidade máxima de 34 para 14 |
 | L07, DA09 | Imagens Docker construídas na CI e publicadas no GHCR quando houver tag `v*` | `ed82ae3` | `.github/workflows/imagens.yml` |
-| L05, BK06 | Ensaio CTN006 na branch `ensaio/ctn006-operador` | `55db788` (branch), `d4a80c2` | `docs/ensaio-ctn006.md`: só o módulo de regras mudou; regressão CT001–CT007 aprovada |
+| L05, BK06 | Ensaio CTN006 na branch `ensaio/ctn006-operador`, depois integrada à `main` | `55db788`, merge `5828b05`, `d4a80c2` | `docs/ensaio-ctn006.md`: só o módulo de regras mudou; regressão CT001–CT007 aprovada; o operador `COMECA_COM` amplia o catálogo da P1, seção 8.3 |
 | L08, BK03, DA01, D01 | Ensaio de carga com 1 a 16 simulações simultâneas, pools de 2 e 4, e cancelamento no limite | `9685dee` | `docs/ensaio-desempenho.md`: 16 simultâneas em 5,6 s; fila externa não adotada |
 | L04, BK10, Q02, Q03 | Scripts de cópia e restauração do banco e dos CSVs; política de migrações que só avançam; acesso administrativo; HTTPS | `e0b2e16` | Ciclo cópia → destruição → restauração ensaiado, com o mesmo SHA-256 |
 | BK05 (CTN007) | Fluxo E2E no Chromium e no Firefox; XLSX aberto no LibreOffice Calc e PDFs no pdftotext | `b99ff79` | `docs/ensaio-compatibilidade.md`: 28/28 conferências |
@@ -752,7 +752,7 @@ Resultado final na `main`:
 
 | Verificação | Resultado |
 |-------------|-----------|
-| Back | 374 testes unitários e 109 de integração aprovados; cobertura de 82,06% das linhas; `npm run qualidade` aprovado; 0 vulnerabilidades de execução |
+| Back | 376 testes unitários e 112 de integração aprovados (após o merge do CTN006); cobertura de 82,06% das linhas; `npm run qualidade` aprovado; 0 vulnerabilidades de execução |
 | Front | 107 testes aprovados; E2E aprovado no Chromium e no Firefox |
 
 ### 14.1 Situação das pendências da seção 10.2
