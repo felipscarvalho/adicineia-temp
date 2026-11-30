@@ -8,7 +8,7 @@ import { validarConfiguracaoRegra } from './validacao-configuracao';
  * Evidência do ponto de extensão do CTN006 (RNF006, ADR-002): um operador acrescentado apenas ao
  * registro passa a ser aceito pela validação e executado pelo motor, sem mudanças em autenticação,
  * importação, auditoria ou contratos de saída. O operador é removido ao final do teste; o ensaio
- * formal em branch com regressão CT001–CT007 segue registrado como pendência no relatório.
+ * formal em branch, com a regressão CT001–CT007, está em docs/ensaio-ctn006.md.
  */
 describe('CTN006 — extensão do catálogo por registro de operador', () => {
   const novo: DefinicaoOperador = {
