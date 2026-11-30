@@ -61,6 +61,11 @@ server {
     }
 
     location / {
+        # A SPA já envia estes cabeçalhos; ficam só os definidos acima, sem duplicar.
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_pass http://dataqualisus_front;

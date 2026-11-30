@@ -1,15 +1,62 @@
-# Arquivos da SPA: assets com hash ficam em cache longo; index.html nunca, para pegar a versão nova.
+# SPA do DataQualiSUS. Modelo processado pelo envsubst da imagem oficial do nginx na subida.
+#
+# Arquivos estáticos: assets com hash ficam em cache longo; index.html nunca, para pegar a versão
+# nova. /api é encaminhado ao backend (API_UPSTREAM), o que permite publicar a aplicação inteira
+# por um único domínio atrás de outro proxy com TLS (Traefik do EasyPanel). No docker-compose.yml de
+# produção o nginx de deploy/ envia /api direto ao backend e este encaminhamento não é usado.
+
+# Mantém o X-Request-Id vindo do proxy de fora; sem ele, gera um aqui.
+map $http_x_request_id $id_requisicao {
+    default $http_x_request_id;
+    ""      $request_id;
+}
+
+# O TLS termina no proxy de fora; repassa o esquema que ele informou.
+map $http_x_forwarded_proto $esquema_original {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
 server {
     listen 3001;
     root /usr/share/nginx/html;
 
+    # Resolve o backend a cada requisição (DNS do Docker): o nginx sobe mesmo antes da API.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # API: CSV de até 10.000.000 bytes no multipart (P1, seção 8.3) mais a margem do formulário.
+    location /api/ {
+        set $api ${API_UPSTREAM};
+        client_max_body_size 12m;
+        proxy_read_timeout 120s;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-Id $id_requisicao;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $esquema_original;
+        proxy_pass http://$api;
+    }
+
     location /assets/ {
         add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header Strict-Transport-Security "max-age=15552000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
         try_files $uri =404;
     }
 
     location / {
         add_header Cache-Control "no-cache";
+        add_header Strict-Transport-Security "max-age=15552000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
         try_files $uri $uri/ /index.html;
     }
 }
