@@ -26,7 +26,8 @@
     "test:todos": "npm run test && npm run test:integracao",
     "db:papeis": "ts-node --transpile-only src/cli/aplicar-papeis.ts",
     "sessoes:limpar": "ts-node --transpile-only src/cli/limpar-sessoes.ts",
-    "qualidade": "node scripts/medir-qualidade.mjs"
+    "qualidade": "node scripts/medir-qualidade.mjs",
+    "vocabulario:converter-cid10": "ts-node --transpile-only src/cli/converter-cid10-datasus.ts"
   },
   "dependencies": {
     "@nestjs/common": "11.2.12",

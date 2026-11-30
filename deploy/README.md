@@ -48,10 +48,15 @@ No servidor, basta apontar `image:` do compose para essa versão em vez de const
 # Atualizar após um git pull (as migrações novas são aplicadas pelo serviço migracao)
 docker compose up -d --build
 
-# Importar o vocabulário oficial (ADR-009): coloque o CSV em ./dados/
-docker compose run --rm migracao node dist/cli/importar-vocabulario.js \
-  --arquivo=/dados/importacao/cid10.csv --nome=CID-10 \
-  --origem="<fonte oficial>" --versao="<versão>" --licenca="<condições de uso>"
+# Importar a CID-10 oficial (ADR-009, BK02): baixe a tabela de subcategorias do DATASUS
+# (CID-10-SUBCATEGORIAS.CSV, em http://www2.datasus.gov.br/cid10/V2008/) para ./dados/,
+# converta para o formato do importador e importe com origem, versão e licença confirmadas.
+# (conversão e importação no mesmo contêiner, que lê ./dados/ em /dados/importacao)
+docker compose run --rm migracao sh -c 'node dist/cli/converter-cid10-datasus.js \
+  --entrada=/dados/importacao/CID-10-SUBCATEGORIAS.CSV --saida=/tmp/cid10.csv && \
+  node dist/cli/importar-vocabulario.js --arquivo=/tmp/cid10.csv --nome=CID-10 \
+  --origem="DATASUS - CID-10 (V2008)" --versao="<versão/data do arquivo>" --licenca="<condições de uso confirmadas>"'
+# Sem origem, versão e licença registradas, a regra de vocabulário fica bloqueada (RN02).
 
 # Rodar as rotinas de manutenção na hora (o serviço manutencao já as repete sozinho)
 docker compose exec manutencao node dist/cli/limpar-sessoes.js
