@@ -1,0 +1,121 @@
+# DataQualiSUS no EasyPanel (serviço do tipo Compose). Tutorial em docs/deploy-easypanel.md.
+#
+# Diferenças do docker-compose.yml: sem nginx e certbot, porque o Traefik do EasyPanel termina o
+# HTTPS; nenhuma porta publicada no servidor; o domínio aponta para o serviço front (porta 3001),
+# cujo nginx serve a SPA e encaminha /api ao back. As variáveis vêm da aba Environment do
+# EasyPanel (modelo em .env.easypanel.example).
+name: dataqualisus
+
+x-banco-dono: &banco-dono postgres://${POSTGRES_USER:-dataqualisus}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-dataqualisus}
+x-banco-app: &banco-app postgres://dataqualisus_app:${SENHA_BANCO_APP:?defina SENHA_BANCO_APP}@db:5432/${POSTGRES_DB:-dataqualisus}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dataqualisus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-dataqualisus}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dataqualisus} -d ${POSTGRES_DB:-dataqualisus}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Execução única a cada implantação: migrações, papel restrito da aplicação (ADR-006) e, se as
+  # senhas forem informadas, as contas de demonstração.
+  migracao:
+    build:
+      context: .
+      dockerfile: back/Dockerfile
+    image: dataqualisus-back:easypanel
+    command:
+      - sh
+      - -c
+      - >-
+        node dist/cli/migrar.js &&
+        node dist/cli/aplicar-papeis.js &&
+        if [ -n "$${SEED_SENHA_ANALISTA:-}" ]; then node dist/cli/seed-contas-demo.js; else echo "Contas de demonstração não alteradas."; fi
+    environment:
+      DATABASE_URL_MIGRACAO: *banco-dono
+      DATABASE_URL: *banco-dono
+      SENHA_BANCO_APP: ${SENHA_BANCO_APP:?defina SENHA_BANCO_APP}
+      BCRYPT_CUSTO: ${BCRYPT_CUSTO:-12}
+      SEED_SENHA_ANALISTA: ${SEED_SENHA_ANALISTA:-}
+      SEED_SENHA_GESTOR: ${SEED_SENHA_GESTOR:-}
+      SEED_SENHA_EQUIPE_TECNICA: ${SEED_SENHA_EQUIPE_TECNICA:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  back:
+    image: dataqualisus-back:easypanel
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *banco-app
+      CORS_ORIGEM: https://${DOMINIO:?defina DOMINIO}
+      # Dois proxies à frente da API: o Traefik do EasyPanel e o nginx do front. O IP real do
+      # usuário (limite de tentativas de entrada) é o que vem antes deles.
+      PROXY_SALTOS_CONFIAVEIS: "2"
+      LOGIN_MAX_FALHAS_CONTA: ${LOGIN_MAX_FALHAS_CONTA:-5}
+      LOGIN_MAX_FALHAS_IP: ${LOGIN_MAX_FALHAS_IP:-20}
+      LOGIN_BLOQUEIO_MINUTOS: ${LOGIN_BLOQUEIO_MINUTOS:-15}
+      BCRYPT_CUSTO: ${BCRYPT_CUSTO:-12}
+      SESSAO_DURACAO_MINUTOS: ${SESSAO_DURACAO_MINUTOS:-480}
+      SIMULACAO_LIMITE_MS: ${SIMULACAO_LIMITE_MS:-60000}
+      SIMULACAO_POOL_TAMANHO: ${SIMULACAO_POOL_TAMANHO:-2}
+    volumes:
+      - armazenamento:/dados/armazenamento
+    depends_on:
+      migracao:
+        condition: service_completed_successfully
+
+  # Rotinas agendadas (P3, L01/L02/BK08): limpeza de sessões vencidas e coleta de CSVs órfãos.
+  manutencao:
+    image: dataqualisus-back:easypanel
+    restart: unless-stopped
+    healthcheck:
+      disable: true
+    command:
+      - sh
+      - -c
+      - >-
+        while :; do
+        echo "Manutenção iniciada em $$(date -u +%FT%TZ)";
+        node dist/cli/limpar-sessoes.js --retencao-horas=$${SESSOES_RETENCAO_HORAS};
+        node dist/cli/coletar-orfaos.js --carencia-minutos=$${ORFAOS_CARENCIA_MINUTOS};
+        sleep $$(( $${MANUTENCAO_INTERVALO_HORAS} * 3600 ));
+        done
+    environment:
+      DATABASE_URL_MIGRACAO: *banco-dono
+      DATABASE_URL: *banco-app
+      SESSOES_RETENCAO_HORAS: ${SESSOES_RETENCAO_HORAS:-24}
+      ORFAOS_CARENCIA_MINUTOS: ${ORFAOS_CARENCIA_MINUTOS:-60}
+      MANUTENCAO_INTERVALO_HORAS: ${MANUTENCAO_INTERVALO_HORAS:-6}
+    volumes:
+      - armazenamento:/dados/armazenamento
+    depends_on:
+      migracao:
+        condition: service_completed_successfully
+
+  # Único serviço exposto: no EasyPanel, o domínio aponta para front, porta 3001.
+  front:
+    build:
+      context: ./front
+    image: dataqualisus-front:easypanel
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: back:3000
+    expose:
+      - "3001"
+    depends_on:
+      back:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  armazenamento:
