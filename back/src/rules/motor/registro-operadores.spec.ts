@@ -17,8 +17,10 @@ function avaliar(codigo: string, valor: string, tipo: TipoColuna, parametro?: st
 
 describe('registro de operadores (ADR-002)', () => {
   it('contém exatamente o catálogo da P1 (seção 8.3) mais a verificação por vocabulário (RN02)', () => {
+    // Ensaio CTN006: o operador COMECA_COM só existe nesta branch.
     expect(Object.keys(REGISTRO_OPERADORES).sort()).toEqual(
       [
+        'COMECA_COM',
         'DIFERENTE',
         'IGUAL',
         'MAIOR',
@@ -94,5 +96,19 @@ describe('registro de operadores (ADR-002)', () => {
     expect(avaliar('PERTENCE_LISTA', '', TEXTO, ['M', ''])).toBe(false);
     expect(avaliar('PERTENCE_VOCABULARIO', 'J18.9', TEXTO, ['J18.9'])).toBe(true);
     expect(avaliar('PERTENCE_VOCABULARIO', 'J189', TEXTO, ['J18.9'])).toBe(false);
+  });
+});
+
+describe('COMECA_COM (ensaio CTN006)', () => {
+  const operador = REGISTRO_OPERADORES.COMECA_COM;
+
+  it('aceita só texto e compara o prefixo', () => {
+    expect(operador.tipos).toEqual([TipoColuna.TEXTO]);
+    expect(operador.avaliar('J18.9', TipoColuna.TEXTO, { constante: 'J' })).toBe(true);
+    expect(operador.avaliar('I10', TipoColuna.TEXTO, { constante: 'J' })).toBe(false);
+  });
+
+  it('falha em campo vazio, como os demais operadores de comparação', () => {
+    expect(operador.avaliar('   ', TipoColuna.TEXTO, { constante: 'J' })).toBe(false);
   });
 });
