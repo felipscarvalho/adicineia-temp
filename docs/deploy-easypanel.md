@@ -7,13 +7,13 @@ certbot, porque o Traefik do EasyPanel já termina o HTTPS e emite o certificado
 ```
 navegador ──HTTPS──> Traefik (EasyPanel) ──> front:3001 (nginx: SPA e /api) ──> back:3000 ──> db:5432
                                                                    manutencao ──┘   (sessões e órfãos)
-              migracao: roda uma vez a cada implantação (migrações, papel restrito, contas demo)
+              migracao: roda uma vez a cada implantação (migrações, papel restrito, CID-10, contas demo)
 ```
 
 | Serviço      | Papel                                                                                  |
 | ------------ | -------------------------------------------------------------------------------------- |
 | `db`         | PostgreSQL 16 com volume `pgdata`                                                      |
-| `migracao`   | Migrações, papel `dataqualisus_app` (ADR-006) e contas de demonstração; termina e sai  |
+| `migracao`   | Migrações, papel `dataqualisus_app` (ADR-006), CID-10 e contas de demonstração; sai    |
 | `back`       | API NestJS com o usuário de banco restrito e volume `armazenamento` (CSVs imutáveis)   |
 | `manutencao` | Limpeza de sessões vencidas e coleta de CSVs órfãos a cada `MANUTENCAO_INTERVALO_HORAS` |
 | `front`      | nginx com a SPA; encaminha `/api` ao `back`. É o único serviço ligado a um domínio     |
@@ -145,8 +145,15 @@ Leve a cópia para fora do servidor. Para restaurar, siga a mesma lógica de
 
 ### Importar a CID-10 oficial (ADR-009, BK02)
 
-Baixe a tabela de subcategorias do DATASUS (`CID-10-SUBCATEGORIAS.CSV`). Depois copie o arquivo
-para o contêiner de manutenção, que tem a URL do dono do esquema, e importe:
+A tabela de subcategorias do DATASUS (`deploy/CID-10-SUBCATEGORIAS.CSV`) vai na imagem do back e
+é convertida e importada pelo serviço `migracao` a cada implantação; com `--se-ausente`, a mesma
+versão já importada é ignorada. Os metadados vêm de `CID10_ORIGEM`, `CID10_VERSAO` e
+`CID10_LICENCA` (opcionais, com padrões no compose). No log do `migracao` deve aparecer
+`Vocabulário importado: CID-10 2008 (12451 códigos, ...)` na primeira vez e
+`O vocabulário CID-10 versão 2008 já foi importado.` nas seguintes.
+
+Para importar outra versão manualmente, copie o arquivo para o contêiner de manutenção, que tem a
+URL do dono do esquema, e importe:
 
 ```bash
 docker cp CID-10-SUBCATEGORIAS.CSV "$MAN":/tmp/cid10-datasus.csv

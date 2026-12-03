@@ -52,10 +52,12 @@ No servidor, basta apontar `image:` do compose para essa versão em vez de const
 # Atualizar após um git pull (as migrações novas são aplicadas pelo serviço migracao)
 docker compose up -d --build
 
-# Importar a CID-10 oficial (ADR-009, BK02): baixe a tabela de subcategorias do DATASUS
-# (CID-10-SUBCATEGORIAS.CSV, em http://www2.datasus.gov.br/cid10/V2008/) para ./dados/,
-# converta para o formato do importador e importe com origem, versão e licença confirmadas.
-# (conversão e importação no mesmo contêiner, que lê ./dados/ em /dados/importacao)
+# CID-10 oficial (ADR-009, BK02): a tabela de subcategorias do DATASUS
+# (deploy/CID-10-SUBCATEGORIAS.CSV, de http://www2.datasus.gov.br/cid10/V2008/) vai na imagem do
+# back e é convertida e importada pelo serviço migracao a cada subida, inclusive no Easypanel
+# (--se-ausente: a mesma versão já importada é ignorada). Metadados em CID10_ORIGEM, CID10_VERSAO
+# e CID10_LICENCA. Para importar outra versão manualmente, coloque o arquivo em ./dados/
+# (montado em /dados/importacao) e rode:
 docker compose run --rm migracao sh -c 'node dist/cli/converter-cid10-datasus.js \
   --entrada=/dados/importacao/CID-10-SUBCATEGORIAS.CSV --saida=/tmp/cid10.csv && \
   node dist/cli/importar-vocabulario.js --arquivo=/tmp/cid10.csv --nome=CID-10 \

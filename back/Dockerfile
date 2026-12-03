@@ -16,6 +16,8 @@ COPY --from=build --chown=node:node /app/back/package.json ./
 COPY --from=build --chown=node:node /app/back/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/back/dist ./dist
 COPY --chown=node:node database /app/database
+# Tabela de subcategorias da CID-10 do DATASUS, importada pelo serviço migracao (ADR-009, BK02).
+COPY --chown=node:node deploy/CID-10-SUBCATEGORIAS.CSV /app/vocabularios/CID-10-SUBCATEGORIAS.CSV
 # Diretório dos CSV imutáveis (ADR-003); o volume nomeado herda o dono definido aqui.
 RUN mkdir -p /dados/armazenamento && chown -R node:node /dados
 USER node

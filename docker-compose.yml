@@ -21,7 +21,8 @@ services:
       timeout: 5s
       retries: 20
 
-  # Execução única a cada subida: migrações, papel restrito da aplicação (ADR-006) e, se as senhas
+  # Execução única a cada subida: migrações, papel restrito da aplicação (ADR-006), importação da
+  # CID-10 do DATASUS embutida na imagem (ADR-009; ignorada se a versão já existir) e, se as senhas
   # forem informadas, as contas de demonstração.
   migracao:
     build:
@@ -34,6 +35,10 @@ services:
       - >-
         node dist/cli/migrar.js &&
         node dist/cli/aplicar-papeis.js &&
+        node dist/cli/converter-cid10-datasus.js
+        --entrada=/app/vocabularios/CID-10-SUBCATEGORIAS.CSV --saida=/tmp/cid10.csv &&
+        node dist/cli/importar-vocabulario.js --arquivo=/tmp/cid10.csv --nome=CID-10
+        --origem="$${CID10_ORIGEM}" --versao="$${CID10_VERSAO}" --licenca="$${CID10_LICENCA}" --se-ausente &&
         if [ -n "$${SEED_SENHA_ANALISTA:-}" ]; then node dist/cli/seed-contas-demo.js; else echo "Contas de demonstração não alteradas."; fi
     environment:
       DATABASE_URL_MIGRACAO: *banco-dono
@@ -43,6 +48,10 @@ services:
       SEED_SENHA_ANALISTA: ${SEED_SENHA_ANALISTA:-}
       SEED_SENHA_GESTOR: ${SEED_SENHA_GESTOR:-}
       SEED_SENHA_EQUIPE_TECNICA: ${SEED_SENHA_EQUIPE_TECNICA:-}
+      # Metadados exigidos pela RN02 para a regra de vocabulário não ficar bloqueada.
+      CID10_ORIGEM: ${CID10_ORIGEM:-DATASUS - CID-10 (V2008)}
+      CID10_VERSAO: ${CID10_VERSAO:-2008}
+      CID10_LICENCA: ${CID10_LICENCA:-Tabela pública do DATASUS/Ministério da Saúde}
     volumes:
       - ./dados:/dados/importacao:ro
     depends_on:
